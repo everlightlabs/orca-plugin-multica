@@ -2,7 +2,7 @@
   "manifestVersion": 2,
   "id": "multica",
   "name": "Multica",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Browse, filter, and update Multica work items, and launch Orca worktrees and agents directly from tickets.",
   "repository": "https://github.com/everlightlabs/orca-plugin-multica",
   "homepage": "https://github.com/everlightlabs/orca-plugin-multica#readme",

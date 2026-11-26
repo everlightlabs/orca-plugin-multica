@@ -318,3 +318,96 @@ test('bootstraps workspace, filters open issues, and starts a worktree with --no
   assert.deepEqual(worker.refusals, [])
   await worker.deactivate()
 })
+
+test('caps huge issue descriptions so workspace.create never rejects with prompt too big', async () => {
+  const hugeDescription = 'Acceptance criteria line.\n'.repeat(300) // ~7,800 chars
+  workerModule.setCliRunnerForTests(async (_binary, args) => {
+    const cmd = args.slice(0, 2).join(' ')
+    if (cmd === 'config list') {
+      return { code: 0, stdout: 'workspace_id: 11111111-1111-1111-1111-111111111111\n', stderr: '' }
+    }
+    if (cmd === 'workspace list') {
+      return {
+        code: 0,
+        stdout: JSON.stringify([
+          { id: '11111111-1111-1111-1111-111111111111', name: 'Acme Corp', slug: 'acme' }
+        ]),
+        stderr: ''
+      }
+    }
+    if (cmd === 'project list') return { code: 0, stdout: '[]', stderr: '' }
+    if (cmd === 'workspace member') return { code: 0, stdout: '[]', stderr: '' }
+    if (cmd === 'issue get') {
+      return {
+        code: 0,
+        stdout: JSON.stringify({
+          id: 'iss-big',
+          identifier: 'MUL-999',
+          number: 999,
+          title: 'Very detailed specification issue',
+          description: hugeDescription,
+          status: 'todo',
+          priority: 'high',
+          project_id: null,
+          assignee_id: null,
+          updated_at: '2026-11-26T10:00:00Z'
+        }),
+        stderr: ''
+      }
+    }
+    if (cmd === 'issue comment') {
+      return {
+        code: 0,
+        stdout: JSON.stringify([
+          {
+            id: 'c-1',
+            author_id: 'u-1',
+            content: 'Detailed discussion comment.\n'.repeat(100),
+            created_at: '2026-11-26T10:01:00Z',
+            reply_count: 0,
+            resolved_at: null
+          }
+        ]),
+        stderr: ''
+      }
+    }
+    if (cmd === 'issue status') return { code: 0, stdout: '{}', stderr: '' }
+    return { code: 1, stdout: '', stderr: `Unhandled: ${args.join(' ')}` }
+  })
+
+  const host = mockHost({
+    results: {
+      'workspace.create': { workspaceId: 'ws-big', terminalId: 'term-big' },
+      'agent.launch': { terminalId: 'term-existing' },
+      'workspace.open': { opened: true },
+      'notifications.show': { delivered: true },
+      'statusBar.update': { ok: true }
+    }
+  })
+
+  const worker = await mountWorker(workerModule, { host })
+  const res = await worker.request('multica.worktree.start', {
+    identifier: 'MUL-999',
+    projectId: 'repo-1',
+    agent: 'claude',
+    markInProgress: false
+  })
+  assert.equal(res.workspaceId, 'ws-big')
+  const createParams = host.callsOf('workspace.create')[0] as { prompt?: string }
+  assert.ok(createParams.prompt, 'expected prompt')
+  assert.ok(createParams.prompt.length <= 3800, `prompt too long: ${createParams.prompt.length}`)
+  assert.match(createParams.prompt, /multica issue get MUL-999/)
+
+  const launched = await worker.request('multica.workspace.launchAgent', {
+    identifier: 'MUL-999',
+    workspaceId: 'ws-big',
+    agent: 'claude',
+    markInProgress: false
+  })
+  assert.equal(launched.terminalId, 'term-existing')
+  const launchParams = host.callsOf('agent.launch')[0] as { prompt?: string }
+  assert.ok(launchParams.prompt && launchParams.prompt.length <= 3800)
+
+  assert.deepEqual(worker.refusals, [])
+  await worker.deactivate()
+})
