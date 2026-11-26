@@ -1,0 +1,115 @@
+{
+  "manifestVersion": 2,
+  "id": "multica",
+  "name": "Multica",
+  "version": "0.1.0",
+  "description": "Browse, filter, and update Multica work items, and launch Orca worktrees and agents directly from tickets.",
+  "repository": "https://github.com/everlightlabs/orca-plugin-multica",
+  "homepage": "https://github.com/everlightlabs/orca-plugin-multica#readme",
+  "license": "MIT",
+  "engines": {
+    "orca": ">=1.4.259"
+  },
+  "execution": "trusted-worker",
+  "pluginApi": 1,
+  "main": "src/worker.ts",
+  "contributes": {
+    "panels": [
+      {
+        "id": "multica",
+        "title": "Multica",
+        "icon": "layers",
+        "entry": "src/panel.tsx",
+        "ui": "components"
+      }
+    ],
+    "commands": [
+      {
+        "id": "multica.refresh",
+        "title": "Multica: Refresh Work Items"
+      }
+    ],
+    "statusBarItems": [
+      {
+        "id": "multica-active",
+        "text": "Multica",
+        "icon": "layers",
+        "tone": "neutral",
+        "tooltip": "Multica active work items (click to refresh)",
+        "command": "multica.refresh"
+      }
+    ],
+    "settings": [
+      {
+        "key": "cliPath",
+        "title": "Multica CLI path",
+        "description": "Optional absolute path to the multica binary. Leave blank to auto-detect on PATH or in /Applications/Multica.app.",
+        "type": "string",
+        "default": "",
+        "placeholder": "/Applications/Multica.app/Contents/Resources/app.asar.unpacked/resources/bin/multica"
+      },
+      {
+        "key": "workspaceSlug",
+        "title": "Workspace slug",
+        "description": "Optional Multica workspace slug for issue URLs. Leave blank to auto-detect from the active CLI workspace.",
+        "type": "string",
+        "default": "",
+        "placeholder": "my-workspace"
+      },
+      {
+        "key": "defaultAgent",
+        "title": "Default agent",
+        "description": "Coding agent launched when starting a Multica issue in a worktree.",
+        "type": "string",
+        "default": "claude",
+        "enum": [
+          "claude",
+          "codex",
+          "antigravity",
+          "gemini",
+          "cursor",
+          "opencode"
+        ],
+        "enumLabels": [
+          "Claude Code",
+          "Codex",
+          "Antigravity",
+          "Gemini CLI",
+          "Cursor",
+          "OpenCode"
+        ]
+      },
+      {
+        "key": "defaultProjectFilter",
+        "title": "Default project filter",
+        "description": "Optional Multica project ID or title substring to pre-select in the panel.",
+        "type": "string",
+        "default": "",
+        "placeholder": "All projects"
+      }
+    ]
+  },
+  "capabilities": [
+    {
+      "kind": "workspace:read"
+    },
+    {
+      "kind": "workspace:write"
+    },
+    {
+      "kind": "workspace:create"
+    },
+    {
+      "kind": "agent:launch"
+    },
+    {
+      "kind": "settings:own"
+    },
+    {
+      "kind": "storage:own"
+    },
+    {
+      "kind": "notifications:show"
+    }
+  ]
+}
