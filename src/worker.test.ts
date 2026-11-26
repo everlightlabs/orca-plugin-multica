@@ -192,35 +192,13 @@ test('helper functions build clean URLs, branch names, and prompts', () => {
     'mul-142-api-add-webhook-retry-backoff-for'
   )
   const prompt = buildAgentPrompt({
-    id: 'iss-1',
     identifier: 'MUL-142',
-    number: 142,
     title: 'Build Orca Multica plugin',
-    description: 'Implement sidebar panel',
-    status: 'todo',
-    priority: 'high',
-    projectId: 'proj-ops',
-    projectTitle: 'Platform Engineering',
-    assigneeId: 'u-alex',
-    assigneeName: 'Alex Rivera',
-    updatedAt: '2026-11-24T19:00:00Z',
-    lastActivityAt: null,
-    url: 'https://multica.ai/acme/issues/MUL-142',
-    comments: [
-      {
-        id: 'c-1',
-        authorId: 'u-alex',
-        authorName: 'Alex Rivera',
-        content: 'Keep client adapter decoupled.',
-        createdAt: '2026-11-24T19:05:00Z',
-        replyCount: 0,
-        resolved: false
-      }
-    ]
+    url: 'https://multica.ai/acme/issues/MUL-142'
   })
-  assert.match(prompt, /MUL-142/)
-  assert.match(prompt, /Implement sidebar panel/)
-  assert.match(prompt, /Keep client adapter decoupled/)
+  assert.match(prompt, /Work on Multica issue MUL-142: Build Orca Multica plugin/)
+  assert.match(prompt, /multica issue get MUL-142/)
+  assert.match(prompt, /multica issue comment list MUL-142/)
 })
 
 test('bootstraps workspace, filters open issues, and starts a worktree with --no-start status update', async () => {
@@ -319,9 +297,11 @@ test('bootstraps workspace, filters open issues, and starts a worktree with --no
   await worker.deactivate()
 })
 
-test('caps huge issue descriptions so workspace.create never rejects with prompt too big', async () => {
+test('launches agents with a concise CLI-fetch prompt even for huge issues', async () => {
+  const cliCalls: readonly string[][] = []
   const hugeDescription = 'Acceptance criteria line.\n'.repeat(300) // ~7,800 chars
   workerModule.setCliRunnerForTests(async (_binary, args) => {
+    ;(cliCalls as string[][]).push([...args])
     const cmd = args.slice(0, 2).join(' ')
     if (cmd === 'config list') {
       return { code: 0, stdout: 'workspace_id: 11111111-1111-1111-1111-111111111111\n', stderr: '' }
@@ -355,22 +335,6 @@ test('caps huge issue descriptions so workspace.create never rejects with prompt
         stderr: ''
       }
     }
-    if (cmd === 'issue comment') {
-      return {
-        code: 0,
-        stdout: JSON.stringify([
-          {
-            id: 'c-1',
-            author_id: 'u-1',
-            content: 'Detailed discussion comment.\n'.repeat(100),
-            created_at: '2026-11-26T10:01:00Z',
-            reply_count: 0,
-            resolved_at: null
-          }
-        ]),
-        stderr: ''
-      }
-    }
     if (cmd === 'issue status') return { code: 0, stdout: '{}', stderr: '' }
     return { code: 1, stdout: '', stderr: `Unhandled: ${args.join(' ')}` }
   })
@@ -395,8 +359,14 @@ test('caps huge issue descriptions so workspace.create never rejects with prompt
   assert.equal(res.workspaceId, 'ws-big')
   const createParams = host.callsOf('workspace.create')[0] as { prompt?: string }
   assert.ok(createParams.prompt, 'expected prompt')
-  assert.ok(createParams.prompt.length <= 3800, `prompt too long: ${createParams.prompt.length}`)
+  assert.ok(createParams.prompt.length < 600, `expected concise prompt, got ${createParams.prompt.length}`)
   assert.match(createParams.prompt, /multica issue get MUL-999/)
+  assert.match(createParams.prompt, /multica issue comment list MUL-999/)
+  assert.equal(
+    cliCalls.some((args) => args[0] === 'issue' && args[1] === 'comment'),
+    false,
+    'worktree start should not fetch comments upfront'
+  )
 
   const launched = await worker.request('multica.workspace.launchAgent', {
     identifier: 'MUL-999',
@@ -406,7 +376,7 @@ test('caps huge issue descriptions so workspace.create never rejects with prompt
   })
   assert.equal(launched.terminalId, 'term-existing')
   const launchParams = host.callsOf('agent.launch')[0] as { prompt?: string }
-  assert.ok(launchParams.prompt && launchParams.prompt.length <= 3800)
+  assert.ok(launchParams.prompt && launchParams.prompt.length < 600)
 
   assert.deepEqual(worker.refusals, [])
   await worker.deactivate()

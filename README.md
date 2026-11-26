@@ -5,7 +5,7 @@ Browse, filter, search, and update [Multica](https://multica.ai) work items insi
 ## Features
 
 - **Multica Sidebar Panel**: Search issues by identifier (`MUL-123`) or keyword, filter by status, project, or "Assigned to me", and read full Markdown descriptions and comments.
-- **1-Click Worktree + Agent Launch**: Creates a branch worktree (`mul-123-slug`) in a selected Orca Git repository, prefills the agent prompt with issue details and recent comments, launches your preferred coding agent (`claude`, `codex`, `antigravity`, `gemini`, `cursor`, `opencode`), remembers your Multica project → Orca repo mapping, and optionally moves the ticket to `in_progress` with `--no-start` (avoiding duplicate Multica cloud agent runs).
+- **1-Click Worktree + Agent Launch**: Creates a branch worktree (`mul-123-slug`) in a selected Orca Git repository, launches your preferred coding agent (`claude`, `codex`, `antigravity`, `gemini`, `cursor`, `opencode`) with a concise prompt pointing it to `multica issue get` and `multica issue comment list`, remembers your Multica project → Orca repo mapping, and optionally moves the ticket to `in_progress` with `--no-start` (avoiding duplicate Multica cloud agent runs).
 - **Existing Workspace Support**: Launch an agent or jump straight to an existing Orca workspace from any issue.
 - **Status Updates & Comments**: Move tickets across workflow statuses and post comments without leaving Orca.
 - **Status Bar & Command Palette**: Live `Multica (N)` in-progress count in the status bar and a `Multica: Refresh Work Items` palette command.

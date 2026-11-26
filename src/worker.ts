@@ -175,7 +175,7 @@ export default function activate(orca: OrcaWorkerApi): void {
 
   orca.panels.handle('multica.worktree.start', async (input, { signal }) => {
     const { client, settings } = await makeClient(orca)
-    const issue = await client.getIssue(input.identifier, signal)
+    const issue = await client.getIssue(input.identifier, { signal, includeComments: false })
     const branchName = buildIssueBranchName(issue.identifier, issue.title)
     const prompt = buildAgentPrompt(issue)
     const agent = input.agent?.trim() || settings.defaultAgent
@@ -228,7 +228,7 @@ export default function activate(orca: OrcaWorkerApi): void {
 
   orca.panels.handle('multica.workspace.launchAgent', async (input, { signal }) => {
     const { client, settings } = await makeClient(orca)
-    const issue = await client.getIssue(input.identifier, signal)
+    const issue = await client.getIssue(input.identifier, { signal, includeComments: false })
     const prompt = buildAgentPrompt(issue)
     const agent = input.agent?.trim() || settings.defaultAgent
 
