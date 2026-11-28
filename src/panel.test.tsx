@@ -24,6 +24,7 @@ const BOOT: MulticaBootstrap = {
   projectRepoMap: { 'proj-ops': 'repo-1' },
   defaultAgent: 'claude',
   defaultProjectFilter: '',
+  openTarget: 'web',
   cliPath: 'multica'
 }
 
@@ -104,6 +105,35 @@ test('lists Multica issues, opens detail view, starts a worktree, and posts a co
   await view.press({ text: 'Back' })
   assert.ok(view.find({ text: 'Acme Corp' }), 'should return to list view')
 
+  assert.deepEqual(view.errors, [])
+  assert.deepEqual(view.warnings, [])
+  assert.deepEqual(view.refusals, [])
+  await view.unmount()
+})
+
+test('opens issues in Multica Desktop when openTarget setting is desktop', async () => {
+  let openedUrl: string | null = null
+  const host = mockHost({
+    requests: {
+      'multica.bootstrap': { ...BOOT, openTarget: 'desktop' },
+      'multica.issues.list': { issues: [SUMMARY], total: 1, hasMore: false },
+      'multica.issues.get': () => ({ issue: DETAIL }),
+      'multica.issues.openDesktop': ({ url }) => {
+        openedUrl = url
+        return {
+          opened: true,
+          desktopUrl: `multica://open/issue?url=${encodeURIComponent(url)}`
+        }
+      }
+    }
+  })
+
+  const view = await mount(panel, { host })
+  await view.press({ text: /Build Orca Multica plugin/ })
+  assert.ok(view.find({ text: 'Desktop' }), 'Desktop open button should render')
+
+  await view.press({ text: 'Desktop' })
+  assert.equal(openedUrl, SUMMARY.url)
   assert.deepEqual(view.errors, [])
   assert.deepEqual(view.warnings, [])
   assert.deepEqual(view.refusals, [])

@@ -12,6 +12,8 @@ export type IssueStatus =
 
 export type IssuePriority = 'urgent' | 'high' | 'medium' | 'low' | 'none'
 
+export type OpenTarget = 'web' | 'desktop'
+
 export type MulticaProject = {
   id: string
   title: string
@@ -77,6 +79,7 @@ export type MulticaBootstrap = {
   projectRepoMap: Record<string, string>
   defaultAgent: string
   defaultProjectFilter: string
+  openTarget: OpenTarget
   cliPath: string
 }
 
@@ -156,6 +159,11 @@ declare module 'orca' {
     'multica.workspace.open': {
       input: { workspaceId: string }
       output: { opened: true }
+    }
+    /** Opens an issue URL in the Multica Desktop app via the multica:// deep-link protocol. */
+    'multica.issues.openDesktop': {
+      input: { url: string }
+      output: { opened: true; desktopUrl: string }
     }
   }
 

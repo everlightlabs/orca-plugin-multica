@@ -198,6 +198,41 @@ export function buildIssueUrl(
   return `${base}/${encodeURIComponent(slug)}/issues/${encodeURIComponent(identifier)}`
 }
 
+export function buildDesktopIssueUrl(issueUrl: string): string {
+  const trimmed = issueUrl.trim()
+  let parsed: URL
+  try {
+    parsed = new URL(trimmed)
+  } catch {
+    throw new Error(`Invalid Multica issue URL: "${issueUrl}"`)
+  }
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+    throw new Error(`Refusing to open non-HTTP(S) issue URL: "${parsed.protocol}"`)
+  }
+  return `multica://open/issue?url=${encodeURIComponent(parsed.toString())}`
+}
+
+export async function openInDesktopApp(
+  issueUrl: string,
+  runner: CliRunner = defaultCliRunner,
+  signal?: AbortSignal
+): Promise<string> {
+  const desktopUrl = buildDesktopIssueUrl(issueUrl)
+  const [command, args]: [string, readonly string[]] =
+    process.platform === 'darwin'
+      ? ['open', [desktopUrl]]
+      : process.platform === 'win32'
+        ? ['rundll32.exe', ['url.dll,FileProtocolHandler', desktopUrl]]
+        : ['xdg-open', [desktopUrl]]
+
+  const result = await runner(command, args, { signal, timeoutMs: 10_000 })
+  if (result.code !== 0) {
+    const detail = (result.stderr || result.stdout).trim() || `exit code ${result.code}`
+    throw new Error(`Could not open Multica Desktop (${detail}). Is Multica Desktop installed?`)
+  }
+  return desktopUrl
+}
+
 export function buildIssueBranchName(identifier: string, title: string): string {
   const prefix = identifier
     .toLowerCase()

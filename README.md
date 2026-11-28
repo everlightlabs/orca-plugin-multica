@@ -36,6 +36,7 @@ Configure under **Settings → Plugins → Multica**:
 - **Multica CLI path** — Optional path to `multica` (auto-detects `PATH` and `/Applications/Multica.app` by default).
 - **Workspace slug** — Optional fallback slug for issue links (auto-detected from the active CLI workspace).
 - **Default agent** — Default coding agent selected when starting a worktree.
+- **Open issues in** — Choose whether clicking Open on an issue opens in your **Web browser** (default) or **Multica Desktop** (via `multica://open/issue?url=...`).
 - **Default project filter** — Optional Multica project ID or title substring to pre-select on load.
 
 ## Development & Checks

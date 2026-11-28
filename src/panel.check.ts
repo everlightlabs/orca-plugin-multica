@@ -37,6 +37,7 @@ const SAMPLE_BOOTSTRAP: MulticaBootstrap = {
   projectRepoMap: { 'proj-web': 'repo-acme' },
   defaultAgent: 'claude',
   defaultProjectFilter: '',
+  openTarget: 'web',
   cliPath: 'multica'
 }
 

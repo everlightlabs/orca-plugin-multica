@@ -2,6 +2,7 @@
 import { afterEach, assert, mockHost, mountWorker, test } from 'orca/testing'
 import {
   buildAgentPrompt,
+  buildDesktopIssueUrl,
   buildIssueBranchName,
   buildIssueUrl,
   type CliRunner
@@ -187,6 +188,11 @@ test('helper functions build clean URLs, branch names, and prompts', () => {
     buildIssueUrl('', 'MUL-142', 'https://multica.internal.example/'),
     'https://multica.internal.example/issues/MUL-142'
   )
+  assert.equal(
+    buildDesktopIssueUrl('https://multica.ai/acme/issues/MUL-142'),
+    'multica://open/issue?url=https%3A%2F%2Fmultica.ai%2Facme%2Fissues%2FMUL-142'
+  )
+  assert.throws(() => buildDesktopIssueUrl('javascript:alert(1)'), /non-HTTP/)
   assert.equal(
     buildIssueBranchName('MUL-142', 'API: Add Webhook Retry Backoff for Failed Event Deliveries!'),
     'mul-142-api-add-webhook-retry-backoff-for'
@@ -378,6 +384,32 @@ test('launches agents with a concise CLI-fetch prompt even for huge issues', asy
   const launchParams = host.callsOf('agent.launch')[0] as { prompt?: string }
   assert.ok(launchParams.prompt && launchParams.prompt.length < 600)
 
+  assert.deepEqual(worker.refusals, [])
+  await worker.deactivate()
+})
+
+test('opens issue in Multica Desktop via multica://open/issue deep link', async () => {
+  const calls: { binary: string; args: readonly string[] }[] = []
+  workerModule.setCliRunnerForTests(async (binary, args) => {
+    calls.push({ binary, args: [...args] })
+    return { code: 0, stdout: '', stderr: '' }
+  })
+
+  const host = mockHost({
+    settings: { openTarget: 'desktop' }
+  })
+  const worker = await mountWorker(workerModule, { host })
+
+  const res = await worker.request('multica.issues.openDesktop', {
+    url: 'https://multica.ai/acme/issues/MUL-142'
+  })
+  assert.equal(res.opened, true)
+  assert.equal(
+    res.desktopUrl,
+    'multica://open/issue?url=https%3A%2F%2Fmultica.ai%2Facme%2Fissues%2FMUL-142'
+  )
+  assert.equal(calls.length, 1)
+  assert.ok(calls[0].args.includes(res.desktopUrl))
   assert.deepEqual(worker.refusals, [])
   await worker.deactivate()
 })

@@ -6,9 +6,10 @@ import {
   buildAgentPrompt,
   buildIssueBranchName,
   MulticaClient,
+  openInDesktopApp,
   type CliRunner
 } from './multica-client.ts'
-import type { OrcaProjectOption, OrcaWorkspaceOption } from './protocol.ts'
+import type { OpenTarget, OrcaProjectOption, OrcaWorkspaceOption } from './protocol.ts'
 
 const REPO_MAP_KEY = 'projectRepoMap'
 const POLL_INTERVAL_MS = 5 * 60 * 1000
@@ -27,6 +28,7 @@ type PluginSettings = {
   workspaceSlug: string
   defaultAgent: string
   defaultProjectFilter: string
+  openTarget: OpenTarget
 }
 
 async function readSettings(orca: OrcaWorkerApi): Promise<PluginSettings> {
@@ -42,7 +44,8 @@ async function readSettings(orca: OrcaWorkerApi): Promise<PluginSettings> {
         ? raw.defaultAgent.trim()
         : 'claude',
     defaultProjectFilter:
-      typeof raw.defaultProjectFilter === 'string' ? raw.defaultProjectFilter.trim() : ''
+      typeof raw.defaultProjectFilter === 'string' ? raw.defaultProjectFilter.trim() : '',
+    openTarget: raw.openTarget === 'desktop' ? 'desktop' : 'web'
   }
 }
 
@@ -139,6 +142,7 @@ export default function activate(orca: OrcaWorkerApi): void {
       projectRepoMap,
       defaultAgent: settings.defaultAgent,
       defaultProjectFilter: settings.defaultProjectFilter,
+      openTarget: settings.openTarget,
       cliPath: client.cliPath
     }
   })
@@ -268,6 +272,11 @@ export default function activate(orca: OrcaWorkerApi): void {
 
   orca.panels.handle('multica.workspace.open', async ({ workspaceId }, { signal }) => {
     return orca.host.call('workspace.open', { workspaceId }, { signal })
+  })
+
+  orca.panels.handle('multica.issues.openDesktop', async ({ url }, { signal }) => {
+    const desktopUrl = await openInDesktopApp(url, injectedRunner, signal)
+    return { opened: true as const, desktopUrl }
   })
 
   orca.commands.register('multica.refresh', async (_args, { signal }) => {

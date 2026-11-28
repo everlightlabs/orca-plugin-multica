@@ -23,6 +23,7 @@ import {
   Select,
   Separator,
   set,
+  settings,
   shell,
   Skeleton,
   Stack,
@@ -33,7 +34,8 @@ import {
 import type {
   MulticaBootstrap,
   MulticaIssueDetail,
-  MulticaIssueSummary
+  MulticaIssueSummary,
+  OpenTarget
 } from './protocol.ts'
 
 const STATUS_OPTIONS = [
@@ -90,6 +92,7 @@ const markInProgress = atom('markInProgress', true, { persist: 'plugin' })
 const targetWorkspaceId = atom<string>('')
 
 const commentDraft = atom<string>('')
+const openTarget = atom<OpenTarget>('web')
 const actionPending = atom<boolean>(false)
 const noticeMessage = atom<{ tone: 'success' | 'danger' | 'accent'; text: string } | null>(null)
 
@@ -195,6 +198,7 @@ async function loadBootstrapAndIssues(): Promise<void> {
     const data = await plugin.request('multica.bootstrap')
     set(bootstrap, data)
     set(targetAgent, data.defaultAgent || 'claude')
+    set(openTarget, data.openTarget === 'desktop' ? 'desktop' : 'web')
     if (data.orcaWorkspaces.length > 0 && !read(targetWorkspaceId)) {
       set(targetWorkspaceId, data.orcaWorkspaces[0].id)
     }
@@ -375,11 +379,31 @@ async function handleAddComment(): Promise<void> {
   }
 }
 
+async function handleOpenIssue(detail: MulticaIssueDetail, target: OpenTarget): Promise<void> {
+  set(noticeMessage, null)
+  if (target === 'desktop') {
+    try {
+      await plugin.request('multica.issues.openDesktop', { url: detail.url })
+    } catch (error) {
+      set(noticeMessage, { tone: 'danger', text: formatError(error) })
+    }
+    return
+  }
+  await shell.openExternal(detail.url)
+}
+
 export function setup(ctx: PanelContext): void {
   ctx.subscriptions.push(
     plugin.on('multica.refreshed', () => {
       if (!read(selectedIdentifier)) {
         void fetchIssues()
+      }
+    }),
+    settings.onDidChange(({ key }) => {
+      if (key === 'openTarget') {
+        void settings.get('openTarget').then((val) => {
+          set(openTarget, val === 'desktop' ? 'desktop' : 'web')
+        })
       }
     })
   )
@@ -393,6 +417,7 @@ function renderDetailView(identifier: string) {
   const boot = read(bootstrap)
   const pending = read(actionPending)
   const notice = read(noticeMessage)
+  const target = read(openTarget)
 
   const orcaProjectOptions = (boot?.orcaProjects ?? []).map((p) => ({
     value: p.id,
@@ -422,14 +447,15 @@ function renderDetailView(identifier: string) {
             onPress={() => void openIssue(identifier)}
           />
           {detail ? (
-            <IconButton
+            <Button
               icon="open-external"
-              label="Open in Multica"
-              tooltip="Open issue in browser"
+              tooltip={target === 'desktop' ? 'Open in Multica Desktop' : 'Open in web browser'}
               variant="ghost"
               size="xs"
-              onPress={() => void shell.openExternal(detail.url)}
-            />
+              onPress={() => void handleOpenIssue(detail, target)}
+            >
+              {target === 'desktop' ? 'Desktop' : 'Web'}
+            </Button>
           ) : null}
         </Row>
       </Row>
