@@ -2,7 +2,7 @@
   "manifestVersion": 2,
   "id": "multica",
   "name": "Multica",
-  "version": "0.1.2",
+  "version": "0.2.0",
   "description": "Browse, filter, and update Multica work items, and launch Orca worktrees and agents directly from tickets.",
   "repository": "https://github.com/everlightlabs/orca-plugin-multica",
   "homepage": "https://github.com/everlightlabs/orca-plugin-multica#readme",
@@ -77,6 +77,21 @@
           "Gemini CLI",
           "Cursor",
           "OpenCode"
+        ]
+      },
+      {
+        "key": "openTarget",
+        "title": "Open issues in",
+        "description": "Choose whether clicking Open on an issue launches the web browser or the Multica Desktop app.",
+        "type": "string",
+        "default": "web",
+        "enum": [
+          "web",
+          "desktop"
+        ],
+        "enumLabels": [
+          "Web browser",
+          "Multica Desktop"
         ]
       },
       {
