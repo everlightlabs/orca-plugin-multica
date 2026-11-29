@@ -30,6 +30,7 @@ const BOOT: MulticaBootstrap = {
   orcaDefaultAgent: { id: 'antigravity', name: 'Antigravity', isDefault: true },
   defaultProjectFilter: '',
   openTarget: 'web',
+  openStatuses: ['todo', 'in_progress', 'in_review', 'blocked'],
   cliPath: 'multica'
 }
 

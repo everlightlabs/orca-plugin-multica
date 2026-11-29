@@ -8,6 +8,7 @@ import {
   buildIssueBranchName,
   MulticaClient,
   openInDesktopApp,
+  parseOpenStatuses,
   type CliRunner
 } from './multica-client.ts'
 import { OrcaCliClient, OrcaCliUnavailableError } from './orca-cli.ts'
@@ -42,6 +43,7 @@ type PluginSettings = {
   workspaceSlug: string
   defaultProjectFilter: string
   openTarget: OpenTarget
+  openStatuses: string[]
 }
 
 async function readSettings(orca: OrcaWorkerApi): Promise<PluginSettings> {
@@ -54,7 +56,8 @@ async function readSettings(orca: OrcaWorkerApi): Promise<PluginSettings> {
         : '',
     defaultProjectFilter:
       typeof raw.defaultProjectFilter === 'string' ? raw.defaultProjectFilter.trim() : '',
-    openTarget: raw.openTarget === 'desktop' ? 'desktop' : 'web'
+    openTarget: raw.openTarget === 'desktop' ? 'desktop' : 'web',
+    openStatuses: parseOpenStatuses(typeof raw.openStatuses === 'string' ? raw.openStatuses : undefined)
   }
 }
 
@@ -86,6 +89,7 @@ async function makeClient(
   const client = new MulticaClient({
     cliPath: settings.cliPath,
     workspaceSlug: settings.workspaceSlug,
+    openStatuses: settings.openStatuses,
     runner: injectedRunner
   })
   const orcaCli = new OrcaCliClient({ runner: injectedOrcaRunner })
@@ -189,6 +193,7 @@ export default function activate(orca: OrcaWorkerApi): void {
       orcaDefaultAgent: installedResult.defaultAgent,
       defaultProjectFilter: settings.defaultProjectFilter,
       openTarget: settings.openTarget,
+      openStatuses: settings.openStatuses,
       cliPath: client.cliPath
     }
   })

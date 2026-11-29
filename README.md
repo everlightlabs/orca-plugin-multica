@@ -36,6 +36,7 @@ Configure under **Settings → Plugins → Multica**:
 - **Multica CLI path** — Optional path to `multica` (auto-detects `PATH` and `/Applications/Multica.app` by default).
 - **Workspace slug** — Optional fallback slug for issue links (auto-detected from the active CLI workspace).
 - **Open issues in** — Choose whether clicking Open on an issue opens in your **Web browser** (default) or **Multica Desktop** (via `multica://open/issue?url=...`).
+- **Open statuses** — Comma-separated Multica status keys included in the **Open** filter (defaults to `todo,in_progress,in_review,blocked`, excluding `backlog`; supports custom workspace status keys).
 - **Default project filter** — Optional Multica project ID or title substring to pre-select on load.
 
 Agent selection and Chat vs. Terminal surface automatically follow your canonical **Orca Settings → Agents** preferences.

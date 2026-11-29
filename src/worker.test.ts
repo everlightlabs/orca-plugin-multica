@@ -5,6 +5,7 @@ import {
   buildDesktopIssueUrl,
   buildIssueBranchName,
   buildIssueUrl,
+  parseOpenStatuses,
   type CliRunner
 } from './multica-client.ts'
 import * as workerModule from './worker.ts'
@@ -254,6 +255,12 @@ test('helper functions build clean URLs, branch names, and prompts', () => {
     'multica://open/issue?url=https%3A%2F%2Fmultica.ai%2Facme%2Fissues%2FMUL-142'
   )
   assert.throws(() => buildDesktopIssueUrl('javascript:alert(1)'), /non-HTTP/)
+  assert.deepEqual(parseOpenStatuses(''), ['todo', 'in_progress', 'in_review', 'blocked'])
+  assert.deepEqual(parseOpenStatuses(' Todo, in_progress, blocked, todo '), [
+    'todo',
+    'in_progress',
+    'blocked'
+  ])
   assert.equal(
     buildIssueBranchName('MUL-142', 'API: Add Webhook Retry Backoff for Failed Event Deliveries!'),
     'mul-142-api-add-webhook-retry-backoff-for'
@@ -327,8 +334,8 @@ test('bootstraps workspace, filters open issues, and starts a worktree with cano
   assert.ok(profileCall?.args.includes('--output'), 'user profile get should request JSON')
   const listCall = cliCalls.find((c) => c.args[0] === 'issue' && c.args[1] === 'list')
   assert.ok(
-    listCall?.args.includes('in_progress,in_review,blocked,todo,backlog'),
-    'open filter should query open statuses server-side'
+    listCall?.args.includes('todo,in_progress,in_review,blocked'),
+    'default open filter should exclude backlog and query todo,in_progress,in_review,blocked'
   )
 
   // Omit `agent` so worker resolves Orca's canonical default (`antigravity`) and honors Chat|CLI setting.
@@ -486,6 +493,75 @@ test('opens issue in Multica Desktop via multica://open/issue deep link', async 
   )
   assert.equal(calls.length, 1)
   assert.ok(calls[0].args.includes(res.desktopUrl))
+  assert.deepEqual(worker.refusals, [])
+  await worker.deactivate()
+})
+
+test('respects custom openStatuses setting for Open filter', async () => {
+  const cliCalls: { args: readonly string[] }[] = []
+  workerModule.setCliRunnerForTests(async (_binary, args) => {
+    cliCalls.push({ args: [...args] })
+    const cmd = args.slice(0, 2).join(' ')
+    if (cmd === 'config list') {
+      return { code: 0, stdout: 'workspace_id: 11111111-1111-1111-1111-111111111111\n', stderr: '' }
+    }
+    if (cmd === 'workspace list') {
+      return {
+        code: 0,
+        stdout: JSON.stringify([
+          { id: '11111111-1111-1111-1111-111111111111', name: 'Acme Corp', slug: 'acme' }
+        ]),
+        stderr: ''
+      }
+    }
+    if (cmd === 'project list' || cmd === 'workspace member') {
+      return { code: 0, stdout: '[]', stderr: '' }
+    }
+    if (cmd === 'issue list') {
+      return {
+        code: 0,
+        stdout: JSON.stringify({
+          issues: [
+            {
+              id: 'iss-b',
+              identifier: 'MUL-10',
+              number: 10,
+              title: 'Backlog item',
+              status: 'backlog',
+              priority: 'none',
+              project_id: null,
+              assignee_id: null,
+              updated_at: '2026-11-29T00:00:00Z'
+            },
+            {
+              id: 'iss-t',
+              identifier: 'MUL-11',
+              number: 11,
+              title: 'Todo item',
+              status: 'todo',
+              priority: 'high',
+              project_id: null,
+              assignee_id: null,
+              updated_at: '2026-11-29T00:00:00Z'
+            }
+          ],
+          total: 2,
+          has_more: false
+        }),
+        stderr: ''
+      }
+    }
+    return { code: 1, stdout: '', stderr: `Unhandled: ${args.join(' ')}` }
+  })
+
+  const host = mockHost({
+    settings: { openStatuses: 'todo, backlog' }
+  })
+  const worker = await mountWorker(workerModule, { host })
+  const listed = await worker.request('multica.issues.list', { status: 'open' })
+  assert.equal(listed.issues.length, 2)
+  const listCall = cliCalls.find((c) => c.args[0] === 'issue' && c.args[1] === 'list')
+  assert.ok(listCall?.args.includes('todo,backlog'))
   assert.deepEqual(worker.refusals, [])
   await worker.deactivate()
 })

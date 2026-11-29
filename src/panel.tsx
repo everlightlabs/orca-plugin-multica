@@ -411,6 +411,8 @@ export function setup(ctx: PanelContext): void {
         void settings.get('openTarget').then((val) => {
           set(openTarget, val === 'desktop' ? 'desktop' : 'web')
         })
+      } else if (key === 'openStatuses' && read(statusFilter) === 'open' && !read(selectedIdentifier)) {
+        void fetchIssues()
       }
     })
   )

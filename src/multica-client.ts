@@ -29,6 +29,7 @@ export type CliRunner = (
 export type MulticaClientOptions = {
   cliPath?: string
   workspaceSlug?: string
+  openStatuses?: readonly string[]
   runner?: CliRunner
 }
 
@@ -85,7 +86,25 @@ type RawComment = {
   resolved_at?: string | null
 }
 
-const OPEN_STATUSES = new Set(['backlog', 'todo', 'in_progress', 'in_review', 'blocked'])
+export const DEFAULT_OPEN_STATUSES = ['todo', 'in_progress', 'in_review', 'blocked'] as const
+
+export function parseOpenStatuses(raw?: string | readonly string[]): string[] {
+  const parts = Array.isArray(raw)
+    ? raw
+    : typeof raw === 'string'
+      ? raw.split(/[\s,]+/)
+      : []
+  const normalized: string[] = []
+  const seen = new Set<string>()
+  for (const part of parts) {
+    const key = String(part).trim().toLowerCase()
+    if (key && !seen.has(key)) {
+      seen.add(key)
+      normalized.push(key)
+    }
+  }
+  return normalized.length > 0 ? normalized : [...DEFAULT_OPEN_STATUSES]
+}
 
 const KNOWN_CLI_PATHS = [
   '/Applications/Multica.app/Contents/Resources/app.asar.unpacked/resources/bin/multica',
@@ -289,6 +308,8 @@ function parseJson<T>(raw: string, commandLabel: string): T {
 export class MulticaClient {
   private readonly binary: string
   private readonly fallbackSlug: string
+  private readonly openStatuses: readonly string[]
+  private readonly openStatusSet: ReadonlySet<string>
   private readonly runner: CliRunner
 
   private cachedSlug: string | null = null
@@ -300,6 +321,8 @@ export class MulticaClient {
   constructor(options: MulticaClientOptions = {}) {
     this.binary = resolveMulticaBinary(options.cliPath)
     this.fallbackSlug = options.workspaceSlug?.trim() || ''
+    this.openStatuses = parseOpenStatuses(options.openStatuses)
+    this.openStatusSet = new Set(this.openStatuses)
     this.runner = options.runner ?? defaultCliRunner
   }
 
@@ -453,7 +476,7 @@ export class MulticaClient {
       if (input.status && input.status !== 'all' && input.status !== 'open') {
         issues = issues.filter((issue) => issue.status === input.status)
       } else if (input.status === 'open') {
-        issues = issues.filter((issue) => OPEN_STATUSES.has(issue.status))
+        issues = issues.filter((issue) => this.openStatusSet.has(issue.status))
       }
       return {
         issues,
@@ -464,7 +487,7 @@ export class MulticaClient {
 
     const args = ['issue', 'list', '--output', 'json', '--limit', String(limit)]
     if (input.status === 'open' || (!input.status && !input.includeClosed)) {
-      args.push('--status', 'in_progress,in_review,blocked,todo,backlog')
+      args.push('--status', this.openStatuses.join(','))
     } else if (input.status && input.status !== 'all') {
       args.push('--status', input.status)
     }
@@ -483,7 +506,7 @@ export class MulticaClient {
     const rawList = Array.isArray(parsed) ? parsed : (parsed.issues ?? [])
     let issues = rawList.map((raw) => this.mapIssueSummary(raw, slug))
     if (input.status === 'open' || (!input.status && !input.includeClosed)) {
-      issues = issues.filter((issue) => OPEN_STATUSES.has(issue.status))
+      issues = issues.filter((issue) => this.openStatusSet.has(issue.status))
     }
 
     return {

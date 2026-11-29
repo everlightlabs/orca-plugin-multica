@@ -89,6 +89,7 @@ export type MulticaBootstrap = {
   orcaDefaultAgent: OrcaInstalledAgent | null
   defaultProjectFilter: string
   openTarget: OpenTarget
+  openStatuses: string[]
   cliPath: string
 }
 
