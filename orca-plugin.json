@@ -2,7 +2,7 @@
   "manifestVersion": 2,
   "id": "multica",
   "name": "Multica",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Browse, filter, and update Multica work items, and launch Orca worktrees and agents directly from tickets.",
   "repository": "https://github.com/everlightlabs/orca-plugin-multica",
   "homepage": "https://github.com/everlightlabs/orca-plugin-multica#readme",
@@ -55,29 +55,6 @@
         "type": "string",
         "default": "",
         "placeholder": "my-workspace"
-      },
-      {
-        "key": "defaultAgent",
-        "title": "Default agent",
-        "description": "Coding agent launched when starting a Multica issue in a worktree.",
-        "type": "string",
-        "default": "claude",
-        "enum": [
-          "claude",
-          "codex",
-          "antigravity",
-          "gemini",
-          "cursor",
-          "opencode"
-        ],
-        "enumLabels": [
-          "Claude Code",
-          "Codex",
-          "Antigravity",
-          "Gemini CLI",
-          "Cursor",
-          "OpenCode"
-        ]
       },
       {
         "key": "openTarget",
