@@ -22,7 +22,12 @@ const BOOT: MulticaBootstrap = {
     { id: 'ws-1', name: 'main', projectId: 'repo-1', branch: 'main', hostId: 'local' }
   ],
   projectRepoMap: { 'proj-ops': 'repo-1' },
-  defaultAgent: 'claude',
+  installedAgents: [
+    { id: 'antigravity', name: 'Antigravity', isDefault: true },
+    { id: 'claude', name: 'Claude', isDefault: false },
+    { id: 'codex', name: 'Codex', isDefault: false }
+  ],
+  orcaDefaultAgent: { id: 'antigravity', name: 'Antigravity', isDefault: true },
   defaultProjectFilter: '',
   openTarget: 'web',
   cliPath: 'multica'
@@ -63,8 +68,10 @@ test('lists Multica issues, opens detail view, starts a worktree, and posts a co
         startedPayload = input
         return {
           workspaceId: 'ws-new',
-          terminalId: 'term-1',
+          handle: 'session-1',
           branchName: 'mul-142-build-orca-multica-plugin',
+          agent: 'Antigravity',
+          surface: 'chat',
           statusUpdated: true
         }
       },
@@ -95,7 +102,12 @@ test('lists Multica issues, opens detail view, starts a worktree, and posts a co
 
   await view.press({ text: 'Start in New Worktree' })
   assert.ok(startedPayload, 'multica.worktree.start should be called')
-  assert.ok(view.find({ text: /mul-142-build-orca-multica-plugin/ }), 'success notice should show branch')
+  assert.equal(
+    (startedPayload as { agent?: string }).agent,
+    undefined,
+    'should omit agent by default so worker resolves Orca canonical default'
+  )
+  assert.ok(view.find({ text: /Antigravity chat started/ }), 'success notice should show agent & surface')
 
   await view.toggle({ label: /Comments/ })
   await view.type({ label: 'Add comment' }, 'Kickoff started from Orca.')

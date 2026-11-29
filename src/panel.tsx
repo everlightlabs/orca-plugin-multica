@@ -60,14 +60,7 @@ const EDIT_STATUS_OPTIONS = [
   { value: 'cancelled', label: 'Cancelled' }
 ] as const
 
-const AGENT_OPTIONS = [
-  { value: 'claude', label: 'Claude Code' },
-  { value: 'codex', label: 'Codex' },
-  { value: 'antigravity', label: 'Antigravity' },
-  { value: 'gemini', label: 'Gemini CLI' },
-  { value: 'cursor', label: 'Cursor' },
-  { value: 'opencode', label: 'OpenCode' }
-] as const
+const ORCA_DEFAULT_AGENT = 'orca-default'
 
 const bootstrap = atom<MulticaBootstrap | null>(null)
 const issues = atom<MulticaIssueSummary[]>([])
@@ -86,7 +79,7 @@ const detailLoading = atom<boolean>(false)
 const detailError = atom<string | null>(null)
 
 const targetOrcaProjectId = atom<string>('')
-const targetAgent = atom<string>('claude')
+const agentOverride = atom<string>(ORCA_DEFAULT_AGENT)
 const baseBranch = atom<string>('')
 const markInProgress = atom('markInProgress', true, { persist: 'plugin' })
 const targetWorkspaceId = atom<string>('')
@@ -197,7 +190,6 @@ async function loadBootstrapAndIssues(): Promise<void> {
   try {
     const data = await plugin.request('multica.bootstrap')
     set(bootstrap, data)
-    set(targetAgent, data.defaultAgent || 'claude')
     set(openTarget, data.openTarget === 'desktop' ? 'desktop' : 'web')
     if (data.orcaWorkspaces.length > 0 && !read(targetWorkspaceId)) {
       set(targetWorkspaceId, data.orcaWorkspaces[0].id)
@@ -224,6 +216,7 @@ async function openIssue(identifier: string): Promise<void> {
   set(detailError, null)
   set(noticeMessage, null)
   set(commentDraft, '')
+  set(agentOverride, ORCA_DEFAULT_AGENT)
   set(baseBranch, '')
   try {
     const { issue } = await plugin.request('multica.issues.get', { identifier })
@@ -290,6 +283,7 @@ async function handleStartWorktree(): Promise<void> {
   }
 
   const orcaProject = boot?.orcaProjects.find((p) => p.id === projectId)
+  const chosenAgent = read(agentOverride)
   set(actionPending, true)
   set(noticeMessage, null)
   try {
@@ -298,15 +292,21 @@ async function handleStartWorktree(): Promise<void> {
       projectId,
       ...(orcaProject?.hostId ? { hostId: orcaProject.hostId } : {}),
       ...(read(baseBranch).trim() ? { baseBranch: read(baseBranch).trim() } : {}),
-      agent: read(targetAgent),
+      ...(chosenAgent !== ORCA_DEFAULT_AGENT ? { agent: chosenAgent } : {}),
       markInProgress: read(markInProgress)
     })
     if (result.statusUpdated) {
       set(selectedDetail, { ...detail, status: 'in_progress' })
     }
+    const surfaceText =
+      result.surface === 'chat'
+        ? ' chat'
+        : result.surface === 'terminal'
+          ? ' terminal'
+          : ''
     set(noticeMessage, {
       tone: 'success',
-      text: `Worktree "${result.branchName}" created and ${read(targetAgent)} launched.`
+      text: `Worktree "${result.branchName}" created — ${result.agent}${surfaceText} started.`
     })
   } catch (error) {
     set(noticeMessage, { tone: 'danger', text: formatError(error) })
@@ -319,21 +319,28 @@ async function handleLaunchInWorkspace(): Promise<void> {
   const detail = read(selectedDetail)
   const workspaceId = read(targetWorkspaceId)
   if (!detail || !workspaceId) return
+  const chosenAgent = read(agentOverride)
   set(actionPending, true)
   set(noticeMessage, null)
   try {
     const result = await plugin.request('multica.workspace.launchAgent', {
       identifier: detail.identifier,
       workspaceId,
-      agent: read(targetAgent),
+      ...(chosenAgent !== ORCA_DEFAULT_AGENT ? { agent: chosenAgent } : {}),
       markInProgress: read(markInProgress)
     })
     if (result.statusUpdated) {
       set(selectedDetail, { ...detail, status: 'in_progress' })
     }
+    const surfaceText =
+      result.surface === 'chat'
+        ? ' chat'
+        : result.surface === 'terminal'
+          ? ' terminal'
+          : ''
     set(noticeMessage, {
       tone: 'success',
-      text: `Launched ${read(targetAgent)} in workspace.`
+      text: `Launched ${result.agent}${surfaceText} in workspace.`
     })
   } catch (error) {
     set(noticeMessage, { tone: 'danger', text: formatError(error) })
@@ -427,6 +434,24 @@ function renderDetailView(identifier: string) {
     value: w.id,
     label: w.branch ? `${w.name} (${w.branch})` : w.name
   }))
+  const defaultAgentLabel = boot?.orcaDefaultAgent?.name ?? 'Orca default'
+  const installedAgentOptions = [
+    {
+      value: ORCA_DEFAULT_AGENT,
+      label: boot?.orcaDefaultAgent
+        ? `Orca default (${boot.orcaDefaultAgent.name})`
+        : 'Orca default'
+    },
+    ...(boot?.installedAgents ?? []).map((agent) => ({
+      value: agent.id,
+      label: agent.isDefault ? `${agent.name} (default)` : agent.name
+    }))
+  ]
+  const currentOverride = read(agentOverride)
+  const overrideAgentName =
+    currentOverride === ORCA_DEFAULT_AGENT
+      ? null
+      : (boot?.installedAgents.find((a) => a.id === currentOverride)?.name ?? currentOverride)
 
   return (
     <Stack gap="md">
@@ -517,32 +542,11 @@ function renderDetailView(identifier: string) {
                 </Callout>
               )}
 
-              <Row gap="sm" wrap>
-                <Box grow>
-                  <Field label="Agent">
-                    <Select
-                      label="Agent"
-                      labelHidden
-                      value={read(targetAgent)}
-                      options={AGENT_OPTIONS}
-                      disabled={pending}
-                      onChange={(value) => set(targetAgent, value)}
-                    />
-                  </Field>
-                </Box>
-                <Box grow>
-                  <Field label="Base branch">
-                    <Input
-                      label="Base branch"
-                      labelHidden
-                      value={read(baseBranch)}
-                      placeholder="default branch"
-                      disabled={pending}
-                      onChange={(value) => set(baseBranch, value)}
-                    />
-                  </Field>
-                </Box>
-              </Row>
+              <Text muted size="xs">
+                {overrideAgentName
+                  ? `Agent override: ${overrideAgentName} (uses Orca Chat / CLI preference)`
+                  : `Uses Orca default: ${defaultAgentLabel} (Chat / CLI per Orca Settings)`}
+              </Text>
 
               <Checkbox
                 label="Move ticket to In Progress"
@@ -560,6 +564,33 @@ function renderDetailView(identifier: string) {
               >
                 Start in New Worktree
               </Button>
+
+              <Collapsible title="Launch options" defaultOpen={false}>
+                <Stack gap="sm">
+                  {installedAgentOptions.length > 1 ? (
+                    <Field label="Agent">
+                      <Select
+                        label="Agent"
+                        labelHidden
+                        value={currentOverride}
+                        options={installedAgentOptions}
+                        disabled={pending}
+                        onChange={(value) => set(agentOverride, value)}
+                      />
+                    </Field>
+                  ) : null}
+                  <Field label="Base branch">
+                    <Input
+                      label="Base branch"
+                      labelHidden
+                      value={read(baseBranch)}
+                      placeholder="default branch"
+                      disabled={pending}
+                      onChange={(value) => set(baseBranch, value)}
+                    />
+                  </Field>
+                </Stack>
+              </Collapsible>
 
               {orcaWorkspaceOptions.length > 0 ? (
                 <Collapsible title="Use an existing workspace" defaultOpen={false}>

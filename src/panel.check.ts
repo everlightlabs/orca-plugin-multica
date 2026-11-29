@@ -35,7 +35,12 @@ const SAMPLE_BOOTSTRAP: MulticaBootstrap = {
     }
   ],
   projectRepoMap: { 'proj-web': 'repo-acme' },
-  defaultAgent: 'claude',
+  installedAgents: [
+    { id: 'antigravity', name: 'Antigravity', isDefault: true },
+    { id: 'claude', name: 'Claude', isDefault: false },
+    { id: 'codex', name: 'Codex', isDefault: false }
+  ],
+  orcaDefaultAgent: { id: 'antigravity', name: 'Antigravity', isDefault: true },
   defaultProjectFilter: '',
   openTarget: 'web',
   cliPath: 'multica'

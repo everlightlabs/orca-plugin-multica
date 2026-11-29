@@ -11,7 +11,68 @@ import * as workerModule from './worker.ts'
 
 afterEach(() => {
   workerModule.setCliRunnerForTests(undefined)
+  workerModule.setOrcaCliRunnerForTests(undefined)
 })
+
+function createStubOrcaRunner(overrides?: {
+  calls?: { binary: string; args: readonly string[] }[]
+  defaultAgentId?: string
+}): CliRunner {
+  const calls = overrides?.calls ?? []
+  const defaultId = overrides?.defaultAgentId ?? 'antigravity'
+  return async (binary, args) => {
+    calls.push({ binary, args: [...args] })
+    const cmd = args.slice(0, 2).join(' ')
+    if (cmd === 'agent installed') {
+      return {
+        code: 0,
+        stdout: JSON.stringify({
+          ok: true,
+          result: {
+            agents: [
+              { id: 'claude', name: 'Claude', default: defaultId === 'claude' },
+              { id: 'codex', name: 'Codex', default: defaultId === 'codex' },
+              { id: 'antigravity', name: 'Antigravity', default: defaultId === 'antigravity' }
+            ]
+          }
+        }),
+        stderr: ''
+      }
+    }
+    if (cmd === 'worktree create') {
+      return {
+        code: 0,
+        stdout: JSON.stringify({
+          ok: true,
+          result: {
+            worktree: { id: 'repo-1::/workspace/acme-app.mul-142' },
+            launch: {
+              outcome: { kind: 'structured', handle: 'session-chat-1' },
+              receipt: { detail: 'opened as chat per user setting' }
+            }
+          }
+        }),
+        stderr: ''
+      }
+    }
+    if (cmd === 'agent launch') {
+      return {
+        code: 0,
+        stdout: JSON.stringify({
+          ok: true,
+          result: {
+            launch: {
+              outcome: { kind: 'structured', handle: 'session-chat-2' },
+              receipt: { detail: 'opened as chat per user setting' }
+            }
+          }
+        }),
+        stderr: ''
+      }
+    }
+    return { code: 1, stdout: '', stderr: `Unhandled test Orca CLI command: ${args.join(' ')}` }
+  }
+}
 
 function createStubRunner(overrides?: {
   calls?: { binary: string; args: readonly string[]; stdin?: string }[]
@@ -207,9 +268,11 @@ test('helper functions build clean URLs, branch names, and prompts', () => {
   assert.match(prompt, /multica issue comment list MUL-142/)
 })
 
-test('bootstraps workspace, filters open issues, and starts a worktree with --no-start status update', async () => {
+test('bootstraps workspace, filters open issues, and starts a worktree with canonical Orca default & chat surface', async () => {
   const cliCalls: { binary: string; args: readonly string[]; stdin?: string }[] = []
+  const orcaCalls: { binary: string; args: readonly string[] }[] = []
   workerModule.setCliRunnerForTests(createStubRunner({ calls: cliCalls }))
+  workerModule.setOrcaCliRunnerForTests(createStubOrcaRunner({ calls: orcaCalls }))
 
   const host = mockHost({
     results: {
@@ -239,7 +302,6 @@ test('bootstraps workspace, filters open issues, and starts a worktree with --no
         ],
         truncated: false
       },
-      'workspace.create': { workspaceId: 'ws-new', terminalId: 'term-1' },
       'notifications.show': { delivered: true },
       'statusBar.update': { ok: true }
     }
@@ -252,6 +314,8 @@ test('bootstraps workspace, filters open issues, and starts a worktree with --no
   assert.equal(boot.currentUser?.name, 'Alex Rivera')
   assert.equal(boot.projects.length, 1)
   assert.equal(boot.orcaProjects.length, 1)
+  assert.equal(boot.orcaDefaultAgent?.id, 'antigravity')
+  assert.equal(boot.installedAgents.length, 3)
 
   const listed = await worker.request('multica.issues.list', { status: 'open' })
   assert.equal(listed.issues.length, 1)
@@ -267,17 +331,26 @@ test('bootstraps workspace, filters open issues, and starts a worktree with --no
     'open filter should query open statuses server-side'
   )
 
+  // Omit `agent` so worker resolves Orca's canonical default (`antigravity`) and honors Chat|CLI setting.
   const started = await worker.request('multica.worktree.start', {
     identifier: 'MUL-142',
     projectId: 'repo-1',
     hostId: 'local',
-    agent: 'claude',
     markInProgress: true
   })
-  assert.equal(started.workspaceId, 'ws-new')
-  assert.equal(started.terminalId, 'term-1')
+  assert.equal(started.workspaceId, 'repo-1::/workspace/acme-app.mul-142')
+  assert.equal(started.handle, 'session-chat-1')
+  assert.equal(started.agent, 'Antigravity')
+  assert.equal(started.surface, 'chat')
   assert.equal(started.statusUpdated, true)
   assert.equal(started.branchName, 'mul-142-build-orca-multica-plugin')
+
+  const createCall = orcaCalls.find((c) => c.args[0] === 'worktree' && c.args[1] === 'create')
+  assert.ok(createCall, 'expected orca worktree create CLI call')
+  assert.ok(createCall.args.includes('--no-parent'))
+  assert.ok(createCall.args.includes('--activate'))
+  assert.ok(createCall.args.includes('antigravity'))
+  assert.equal(createCall.args.includes('--surface'), false, 'must not override Orca Chat|CLI setting')
 
   // Verify the saved repo mapping persists for future tickets in the same Multica project.
   assert.deepEqual(host.data().storage.projectRepoMap, { 'proj-ops': 'repo-1' })
@@ -303,9 +376,12 @@ test('bootstraps workspace, filters open issues, and starts a worktree with --no
   await worker.deactivate()
 })
 
-test('launches agents with a concise CLI-fetch prompt even for huge issues', async () => {
+test('launches agents with a concise CLI-fetch prompt and falls back to Host API when Orca CLI is unavailable', async () => {
   const cliCalls: readonly string[][] = []
   const hugeDescription = 'Acceptance criteria line.\n'.repeat(300) // ~7,800 chars
+  workerModule.setOrcaCliRunnerForTests(async () => {
+    throw new Error('spawn orca ENOENT')
+  })
   workerModule.setCliRunnerForTests(async (_binary, args) => {
     ;(cliCalls as string[][]).push([...args])
     const cmd = args.slice(0, 2).join(' ')

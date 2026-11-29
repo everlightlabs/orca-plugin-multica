@@ -5,7 +5,7 @@ Browse, filter, search, and update [Multica](https://multica.ai) work items insi
 ## Features
 
 - **Multica Sidebar Panel**: Search issues by identifier (`MUL-123`) or keyword, filter by status, project, or "Assigned to me", and read full Markdown descriptions and comments.
-- **1-Click Worktree + Agent Launch**: Creates a branch worktree (`mul-123-slug`) in a selected Orca Git repository, launches your preferred coding agent (`claude`, `codex`, `antigravity`, `gemini`, `cursor`, `opencode`) with a concise prompt pointing it to `multica issue get` and `multica issue comment list`, remembers your Multica project → Orca repo mapping, and optionally moves the ticket to `in_progress` with `--no-start` (avoiding duplicate Multica cloud agent runs).
+- **1-Click Worktree + Agent Launch**: Creates a branch worktree (`mul-123-slug`) in a selected Orca Git repository, uses your canonical Orca default agent and **Chat / CLI** surface setting (with an optional per-launch override under *Launch options*), passes a concise prompt pointing the agent to `multica issue get` and `multica issue comment list`, remembers your Multica project → Orca repo mapping, and optionally moves the ticket to `in_progress` with `--no-start` (avoiding duplicate Multica cloud agent runs).
 - **Existing Workspace Support**: Launch an agent or jump straight to an existing Orca workspace from any issue.
 - **Status Updates & Comments**: Move tickets across workflow statuses and post comments without leaving Orca.
 - **Status Bar & Command Palette**: Live `Multica (N)` in-progress count in the status bar and a `Multica: Refresh Work Items` palette command.
@@ -35,9 +35,10 @@ Configure under **Settings → Plugins → Multica**:
 
 - **Multica CLI path** — Optional path to `multica` (auto-detects `PATH` and `/Applications/Multica.app` by default).
 - **Workspace slug** — Optional fallback slug for issue links (auto-detected from the active CLI workspace).
-- **Default agent** — Default coding agent selected when starting a worktree.
 - **Open issues in** — Choose whether clicking Open on an issue opens in your **Web browser** (default) or **Multica Desktop** (via `multica://open/issue?url=...`).
 - **Default project filter** — Optional Multica project ID or title substring to pre-select on load.
+
+Agent selection and Chat vs. Terminal surface automatically follow your canonical **Orca Settings → Agents** preferences.
 
 ## Development & Checks
 

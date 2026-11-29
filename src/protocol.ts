@@ -14,6 +14,14 @@ export type IssuePriority = 'urgent' | 'high' | 'medium' | 'low' | 'none'
 
 export type OpenTarget = 'web' | 'desktop'
 
+export type LaunchSurface = 'chat' | 'terminal' | 'unknown'
+
+export type OrcaInstalledAgent = {
+  id: string
+  name: string
+  isDefault: boolean
+}
+
 export type MulticaProject = {
   id: string
   title: string
@@ -77,7 +85,8 @@ export type MulticaBootstrap = {
   orcaProjects: OrcaProjectOption[]
   orcaWorkspaces: OrcaWorkspaceOption[]
   projectRepoMap: Record<string, string>
-  defaultAgent: string
+  installedAgents: OrcaInstalledAgent[]
+  orcaDefaultAgent: OrcaInstalledAgent | null
   defaultProjectFilter: string
   openTarget: OpenTarget
   cliPath: string
@@ -110,7 +119,10 @@ export type StartWorktreeInput = {
 export type StartWorktreeOutput = {
   workspaceId: string
   terminalId?: string
+  handle?: string
   branchName: string
+  agent: string
+  surface: LaunchSurface
   statusUpdated: boolean
 }
 
@@ -123,7 +135,10 @@ export type LaunchInWorkspaceInput = {
 
 export type LaunchInWorkspaceOutput = {
   workspaceId: string
-  terminalId: string
+  terminalId?: string
+  handle?: string
+  agent: string
+  surface: LaunchSurface
   statusUpdated: boolean
 }
 
