@@ -2,7 +2,7 @@
   "manifestVersion": 2,
   "id": "multica",
   "name": "Multica",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Browse, filter, and update Multica work items, and launch Orca worktrees and agents directly from tickets.",
   "repository": "https://github.com/everlightlabs/orca-plugin-multica",
   "homepage": "https://github.com/everlightlabs/orca-plugin-multica#readme",
@@ -70,6 +70,14 @@
           "Web browser",
           "Multica Desktop"
         ]
+      },
+      {
+        "key": "openStatuses",
+        "title": "Open statuses",
+        "description": "Comma-separated Multica status keys included in the Open filter (default excludes backlog). Supports custom workspace status keys.",
+        "type": "string",
+        "default": "todo,in_progress,in_review,blocked",
+        "placeholder": "todo,in_progress,in_review,blocked"
       },
       {
         "key": "defaultProjectFilter",
